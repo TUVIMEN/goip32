@@ -1,6 +1,6 @@
 # goip32
 
-A simple api for goip32
+A simple python API for sending and receiving SMS messages on the GoIP32 GSM gateway series from dbltek
 
 # Installation
 
