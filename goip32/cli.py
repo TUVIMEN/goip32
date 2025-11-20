@@ -404,7 +404,7 @@ def cli(argv: list[str]):
 
     api = Api(args.host, args.username, args.password)
     treerequests.args_session(api.ses, args)
-    # try:
-    args.func(api, args)
-    # except Exception as e:
-    # print(repr(e), file=sys.stderr)
+    try:
+        args.func(api, args)
+    except Exception as e:
+        print(repr(e), file=sys.stderr)
