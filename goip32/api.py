@@ -4,7 +4,7 @@
 
 import re
 from datetime import datetime
-from typing import List
+from typing import List, Tuple, Iterable, Iterator, Callable
 import time
 import json
 import io
@@ -30,20 +30,20 @@ class NewMsg:
         self.func = func
         self.add_state(self.func())
 
-    def to_hashable_dict(self, el):
+    def to_hashable_dict(self, el: dict) -> Tuple:
         return tuple(sorted(el.items()))
 
-    def to_hashable(self, el):
+    def to_hashable(self, el: dict) -> Tuple:
         return tuple(self.to_hashable_dict(i) for i in el)
 
-    def add_state(self, news):
+    def add_state(self, news: dict):
         for i, j in news.items():
             if i not in self.state:
                 self.state[i] = ()
 
             self.state[i] = self.to_hashable(j)
 
-    def check_r(self):
+    def check_r(self) -> Iterator[Tuple[str, dict]]:
         news = self.func()
         for i, j in news.items():
             if i not in self.state:
@@ -56,7 +56,7 @@ class NewMsg:
 
         self.add_state(news)
 
-    def check(self, retries=40, wait=3):
+    def check(self, retries: int = 40, wait: int = 3) -> Iterator[dict]:
         g = 0
         x = []
         while g < retries:
@@ -73,7 +73,9 @@ class NewMsg:
 
 
 class Api:
-    def __init__(self, host, username="admin", password="admin", **kwargs):
+    def __init__(
+        self, host: str, username: str = "admin", password: str = "admin", **kwargs
+    ):
         self.host = host
         self.username = username
         self.password = password
@@ -86,7 +88,7 @@ class Api:
             **kwargs,
         )
 
-    def call_api_request(self, path, method, type, **kwargs):
+    def call_api_request(self, path: str, method: str, type: str, **kwargs):
         url = self.host + "/default/en_US/" + path
         # print(kwargs.get("params"), file=sys.stderr)
         func = None
@@ -104,22 +106,22 @@ class Api:
         )
         return r
 
-    def call_api(self, path, method="get", type="html", **kwargs):
+    def call_api(self, path: str, method: str = "get", type: str = "html", **kwargs):
         r = self.call_api_request(path, method, type, **kwargs)
         return r
 
     def _tag_to_dict(
         self,
-        tag,
-        name=lambda x: x.name,
-        value=lambda x: reliq(reliq.decode(x.insides)).text_recursive,
-    ):
+        tag: reliq,
+        name: Callable = lambda x: x.name,
+        value: Callable = lambda x: reliq(reliq.decode(x.insides)).text_recursive,
+    ) -> dict:
         return {name(i): value(i) for i in tag.children(True)}
 
-    def _lines_from_dict(self, r):
+    def _lines_from_dict(self, r: dict) -> set:
         return set(x[1] for i in r.keys() if (x := re.fullmatch(r"l([0-9]+)_.*", i)))
 
-    def _status(self, type):
+    def _status(self, type: str) -> dict:
         rq = self.call_api(f"status.xml?type={type}&ajaxcachebust=" + get_epoch())
         status = rq.filter("[0] status")
         assert status is not reliq.Type.empty
@@ -127,8 +129,13 @@ class Api:
         return self._tag_to_dict(status)
 
     def _create_struct(
-        self, r, keys, fields, name=lambda x, y: x, value=lambda x, y: y
-    ):
+        self,
+        r: dict,
+        keys: Iterable,
+        fields: Iterable[str],
+        name: Callable = lambda x, y: x,
+        value: Callable = lambda x, y: y,
+    ) -> dict:
         ret = {}
         for i in keys:
             rec = {}
@@ -141,7 +148,7 @@ class Api:
             ret[i] = rec
         return ret
 
-    def _create_lines_struct(self, r, fields):
+    def _create_lines_struct(self, r: dict, fields: Iterable[str]) -> dict:
         return self._create_struct(
             r,
             self._lines_from_dict(r),
@@ -149,7 +156,7 @@ class Api:
             name=lambda x, y: "l" + str(x) + "_" + y,
         )
 
-    def status_summary(self):
+    def status_summary(self) -> dict:
         return self._create_lines_struct(
             self._status("list"),
             {
@@ -180,7 +187,7 @@ class Api:
             },
         )
 
-    def status_general(self):
+    def status_general(self) -> dict:
         r = self._status("base")
 
         cstat = self._create_lines_struct(
@@ -218,7 +225,7 @@ class Api:
         }
         return ret
 
-    def status_sim(self):
+    def status_sim(self) -> dict:
         r = self._status("gsm")
 
         gsm = self._create_lines_struct(
@@ -249,7 +256,7 @@ class Api:
         }
         return ret
 
-    def status_callforward(self):
+    def status_callforward(self) -> dict:
         return self._create_lines_struct(
             self._status("callforward"),
             {
@@ -261,10 +268,10 @@ class Api:
             },
         )
 
-    def _get_sms_key(self, rq):
+    def _get_sms_key(self, rq: reliq) -> str:
         return rq.search(r'[0] input type=hIdden name=smskey value | "%(value)"')
 
-    def _sms_status(self, lines, iferror):
+    def _sms_status(self, lines: List[int | str], iferror: bool) -> dict:
         def status():
             st = self.call_api(
                 r"send_sms_status.xml?line=&ajaxcachebust=" + get_epoch()
@@ -294,7 +301,9 @@ class Api:
                     if (not iferror) or st[i]["error"] != ""
                 }
 
-    def send_sms(self, number, msg, lines: List[int | str] = [], ensure=True):
+    def send_sms(
+        self, number: str, msg: str, lines: List[int | str] = [], ensure: bool = True
+    ) -> dict:
         if len(lines) == 0:
             return {}
 
@@ -316,7 +325,9 @@ class Api:
             return {}
         return self._sms_status(lines, True)
 
-    def send_ussd(self, msg, lines: List[int | str] = [], ensure=True):
+    def send_ussd(
+        self, msg: str, lines: List[int | str] = [], ensure: bool = True
+    ) -> dict:
         if len(lines) == 0:
             return {}
 
@@ -337,7 +348,7 @@ class Api:
             return {}
         return self._sms_status(lines, False)
 
-    def _get_inbox(self, type):
+    def _get_inbox(self, type: str) -> dict:
         rq = self.call_api(f"tools.html?type={type}")
         ret = {}
         inbox = rq.search(
@@ -373,13 +384,13 @@ class Api:
 
         return ret
 
-    def inbox(self):
+    def inbox(self) -> dict:
         return self._get_inbox("sms_inbox")
 
-    def outbox(self):
+    def outbox(self) -> dict:
         return self._get_inbox("sms_outbox")
 
-    def call_records(self):
+    def call_records(self) -> List[dict]:
         r = self.call_api("callrecord_1", type="resp").text
         r = list(
             csv.DictReader(
@@ -408,17 +419,17 @@ class Api:
                 i["Hangup Side"] = "GoIP"
         return r
 
-    def _clean_box(self, type, line, pos):
+    def _clean_box(self, type: str, line: str | int, pos: str | int) -> dict:
         self.call_api(f"tools.html?type={type}&action=del&line={line}&pos={pos}")
 
-    def clean_inbox(self, line=-1, pos=-1):
+    def clean_inbox(self, line: int | str = -1, pos: int | str = -1) -> dict:
         return self._clean_box("sms_inbox", line, pos)
 
-    def clean_outbox(self, line=-1, pos=-1):
+    def clean_outbox(self, line=-1, pos=-1) -> dict:
         return self._clean_box("sms_outbox", line, pos)
 
-    def expect_inbox(self):
+    def expect_inbox(self) -> NewMsg:
         return NewMsg(self.inbox)
 
-    def expect_outbox(self):
+    def expect_outbox(self) -> NewMsg:
         return NewMsg(self.outbox)

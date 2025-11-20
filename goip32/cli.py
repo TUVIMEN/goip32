@@ -4,6 +4,7 @@
 
 import sys
 import os
+from typing import List
 import argparse
 import json
 import re
@@ -13,7 +14,7 @@ import treerequests
 from .api import Api
 
 
-def pprint_json(data, pretty=True):
+def pprint_json(data, pretty: bool = True):
     if pretty:
         json.dump(data, sys.stdout, indent=2)
     else:
@@ -21,7 +22,7 @@ def pprint_json(data, pretty=True):
     sys.stdout.write("\n")
 
 
-def valid_line(line):
+def valid_line(line: str) -> str:
     def err():
         raise argparse.ArgumentTypeError(f'Incorrect line number - "{line}"')
 
@@ -33,7 +34,7 @@ def valid_line(line):
     return str(line)
 
 
-def valid_inbox_line(line):
+def valid_inbox_line(line: str) -> str:
     def err():
         raise argparse.ArgumentTypeError(f'Incorrect line number - "{line}"')
 
@@ -49,75 +50,75 @@ def valid_inbox_line(line):
     return line_num + "." + right
 
 
-def valid_number(number):
-    assert re.fullmatch(r"+?[0-9]{3,30}", number)
+def valid_number(number: str) -> str:
+    assert re.fullmatch(r"\+?[0-9]{3,30}", number)
     return number
 
 
-def valid_command(command):
+def valid_command(command: str):
     assert len(command) > 0
     g = 0
     for i in command:
         if g == 0:
             assert i == "*" or i == "#"
         else:
-            assert i == "*" or i == "#" or i.isdigit()
+            assert i == "*" or i == "#" or i.isalnum()
         g += 1
 
     return command
 
 
-def valid_message(message):
+def valid_message(message: str) -> str:
     assert len(message) > 0
     return message
 
 
-def cmd_status_summary(api, args):
+def cmd_status_summary(api: Api, args):
     pprint_json(api.status_summary())
 
 
-def cmd_status_general(api, args):
+def cmd_status_general(api: Api, args):
     pprint_json(api.status_general())
 
 
-def cmd_status_sim(api, args):
+def cmd_status_sim(api: Api, args):
     pprint_json(api.status_sim())
 
 
-def cmd_status_callforward(api, args):
+def cmd_status_callforward(api: Api, args):
     pprint_json(api.status_callforward())
 
 
-def get_all_lines(api):
+def get_all_lines(api: Api) -> List:
     return list(api.status_summary().keys())
 
 
-def cmd_send_sms(api, args):
-    pprint_json(
-        api.send_sms(
-            args.number,
-            args.message,
-            (get_all_lines(api) if args.all else args.lines),
-            ensure=(not args.no_ensure),
-        )
+def cmd_send_sms(api: Api, args):
+    r = api.send_sms(
+        args.number,
+        args.message,
+        (get_all_lines(api) if args.all else args.lines),
+        ensure=(not args.no_ensure),
     )
+    if r != {}:
+        pprint_json(r)
 
 
-def cmd_send_ussd(api, args):
-    pprint_json(
-        api.send_sms(
-            args.command,
-            (get_all_lines(api) if args.all else args.lines),
-            ensure=(not args.no_ensure),
-        )
+def cmd_send_ussd(api: Api, args):
+    r = api.send_ussd(
+        args.command,
+        (get_all_lines(api) if args.all else args.lines),
+        ensure=(not args.no_ensure),
     )
+    if r != {}:
+        pprint_json(r)
 
 
-def cmd_call_records(api, args):
+def cmd_call_records(api: Api, args):
     pprint_json(api.call_records())
 
 
-def cmd_inbox(api, args):
+def cmd_inbox(api: Api, args):
     inbox = api.inbox()
     if len(args.lines) != 0:
         r = {}
@@ -127,7 +128,7 @@ def cmd_inbox(api, args):
     pprint_json(inbox)
 
 
-def cmd_outbox(api, args):
+def cmd_outbox(api: Api, args):
     outbox = api.outbox()
     if len(args.lines) != 0:
         r = {}
@@ -137,7 +138,7 @@ def cmd_outbox(api, args):
     pprint_json(outbox)
 
 
-def cmd_clean_inbox(api, args):
+def cmd_clean_inbox(api: Api, args):
     if args.all:
         api.clean_inbox(-1, -1)
         return
@@ -145,7 +146,7 @@ def cmd_clean_inbox(api, args):
         api.clean_inbox(*i.split("."))
 
 
-def cmd_clean_outbox(api, args):
+def cmd_clean_outbox(api: Api, args):
     if args.all:
         api.clean_outbox(-1, -1)
         return
@@ -153,17 +154,17 @@ def cmd_clean_outbox(api, args):
         api.clean_outbox(*i.split("."))
 
 
-def print_from_expect(obj, timeout):
+def print_from_expect(obj: dict, timeout: float):
     for line, val in obj.check(retries=timeout // 3, wait=3):
         val["line"] = line
         pprint_json(val, False)
 
 
-def cmd_expect_inbox(api, args):
+def cmd_expect_inbox(api: Api, args):
     print_from_expect(api.expect_inbox(), args.expect_timeout)
 
 
-def cmd_expect_outbox(api, args):
+def cmd_expect_outbox(api: Api, args):
     print_from_expect(api.expect_outbox(), args.expect_timeout)
 
 
@@ -320,7 +321,7 @@ def argparser():
         help="get call records",
         description="Gets call records in json format",
     )
-    call_records_parser.set_defaults(func=cmd_outbox)
+    call_records_parser.set_defaults(func=cmd_call_records)
 
     clean_inbox_parser = subparsers.add_parser(
         "clean-inbox",
