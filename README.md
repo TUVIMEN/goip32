@@ -280,7 +280,7 @@ Prints general info about the system and call status in json format
 
 ### status-sim
 
-```json
+```bash
 goip32 status-sim
 ```
 
@@ -353,7 +353,7 @@ Prints info about gsm in json format
 
 ### status-callforward
 
-```json
+```bash
 goip32 status-callforward
 ```
 
@@ -517,8 +517,8 @@ Prints history of the call records in json format
 [
   {
     "id": "160XXXXXXX",
-    "Recv Time": "0753XXXXXXX,
-    "Caller No.": "0772XXXXXXX,
+    "Recv Time": "0753XXXXXXX",
+    "Caller No.": "0772XXXXXXX",
     "Callee No.": "1",
     "Line ID": "0",
     "Outbound No.": "0",
@@ -530,16 +530,16 @@ Prints history of the call records in json format
     "Hangup Reason": "403 ip auth fail"
   },
   {
-    "id": "1609XXXXXXX,
-    "Recv Time": "0753XXXXXXX,
-    "Caller No.": "0772XXXXXXX,
+    "id": "1609XXXXXXX",
+    "Recv Time": "0753XXXXXXX",
+    "Caller No.": "0772XXXXXXX",
     "Callee No.": "1",
     "Line ID": "0",
-    "Outbound No.": "0772XXXXXXX,
+    "Outbound No.": "0772XXXXXXX",
     "Duration": "129",
-    "Outbound Time": "1609XXXXXXX,
-    "Answer Time": "1609XXXXXXX,
-    "End Time": "1609XXXXXXX,
+    "Outbound Time": "1609XXXXXXX",
+    "Answer Time": "1609XXXXXXX",
+    "End Time": "1609XXXXXXX",
     "Hangup Side": "Network",
     "Hangup Reason": "BYE"
   }
